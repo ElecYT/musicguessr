@@ -1,4 +1,4 @@
-import { AUDIO_SOURCE_OPTIONS, tracks } from './catalog.js';
+import { AUDIO_SOURCE_OPTIONS, GENRE_SEEDS, ITUNES_SEARCH_CONFIG } from './catalog.js';
 
 const LEVELS = ['genre', 'subgenre', 'style', 'artist', 'title'];
 const LEVEL_LABELS = ['Genre', 'Subgenre', 'Style', 'Artist', 'Song'];
@@ -6,16 +6,17 @@ const POINTS_BY_DEPTH = [100, 225, 400, 650, 900];
 const TOTAL_ROUNDS = 5;
 const SEARCH_RESULT_LIMIT = 18;
 
-const catalogTree = buildTree(tracks);
-
 const state = {
   score: 0,
   round: 1,
   streak: 0,
+  tracks: [],
+  catalogTree: [],
   currentClip: null,
   selectedPath: [],
-  currentOptions: catalogTree,
+  currentOptions: [],
   isGameOver: false,
+  isLoading: true,
   searchQuery: ''
 };
 
@@ -26,6 +27,7 @@ const elements = {
   streak: document.querySelector('#streak'),
   playClip: document.querySelector('#play-clip'),
   newRound: document.querySelector('#new-round'),
+  clipTitle: document.querySelector('#clip-title'),
   clipHint: document.querySelector('#clip-hint'),
   clipAudio: document.querySelector('#clip-audio'),
   audioSourceStatus: document.querySelector('#audio-source-status'),
@@ -45,6 +47,7 @@ const elements = {
 
 elements.totalRounds.textContent = TOTAL_ROUNDS;
 renderAudioOptions();
+setInteractiveState(false);
 elements.waveform.querySelectorAll('span').forEach((bar, index) => {
   bar.style.setProperty('--bar-index', index);
   bar.style.setProperty('--bar-height', 18 + ((index * 19) % 58));
@@ -66,6 +69,143 @@ function renderAudioOptions() {
     card.append(name, fit, notes);
     elements.audioOptions.append(card);
   });
+}
+
+async function loadCatalog() {
+  state.isLoading = true;
+  elements.resultMessage.textContent = 'Loading artists, songs, artwork, and preview audio from the iTunes Search API…';
+  elements.catalogCount.textContent = 'Fetching preview catalog…';
+
+  try {
+    const cached = readCachedCatalog();
+    state.tracks = cached ?? await fetchItunesCatalog();
+    state.catalogTree = buildTree(state.tracks);
+    state.currentOptions = state.catalogTree;
+    state.currentClip = selectRandomClip();
+    state.isLoading = false;
+    setInteractiveState(true);
+    elements.resultCard.className = 'result-card correct';
+    elements.resultMessage.textContent = `${state.tracks.length} playable previews loaded from iTunes. Search or drill down to guess.`;
+    render();
+  } catch (error) {
+    state.isLoading = false;
+    setInteractiveState(false);
+    elements.resultCard.className = 'result-card wrong';
+    elements.resultMessage.textContent = `Could not load the iTunes preview catalog: ${error.message}`;
+    elements.catalogCount.textContent = 'Catalog unavailable. Check your network connection and try again.';
+  }
+}
+
+function readCachedCatalog() {
+  const raw = localStorage.getItem(ITUNES_SEARCH_CONFIG.cacheKey);
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    const cached = JSON.parse(raw);
+    const ageMs = Date.now() - cached.createdAt;
+    const maxAgeMs = ITUNES_SEARCH_CONFIG.cacheHours * 60 * 60 * 1000;
+    return ageMs < maxAgeMs && cached.tracks?.length ? cached.tracks : null;
+  } catch {
+    localStorage.removeItem(ITUNES_SEARCH_CONFIG.cacheKey);
+    return null;
+  }
+}
+
+async function fetchItunesCatalog() {
+  const requests = GENRE_SEEDS.map(seed => fetchSeed(seed, seed.terms[0]));
+  const settled = await Promise.allSettled(requests);
+  const tracks = settled
+    .filter(result => result.status === 'fulfilled')
+    .flatMap(result => result.value);
+  const uniqueTracks = dedupeTracks(tracks);
+
+  if (uniqueTracks.length === 0) {
+    throw new Error('No playable previewUrl results were returned.');
+  }
+
+  localStorage.setItem(ITUNES_SEARCH_CONFIG.cacheKey, JSON.stringify({
+    createdAt: Date.now(),
+    tracks: uniqueTracks
+  }));
+
+  return uniqueTracks;
+}
+
+async function fetchSeed(seed, term) {
+  const params = new URLSearchParams({
+    term,
+    country: ITUNES_SEARCH_CONFIG.country,
+    media: ITUNES_SEARCH_CONFIG.media,
+    entity: ITUNES_SEARCH_CONFIG.entity,
+    explicit: ITUNES_SEARCH_CONFIG.explicit,
+    limit: ITUNES_SEARCH_CONFIG.limitPerSeed
+  });
+  const payload = await requestItunesJsonp(params, term);
+  return payload.results
+    .filter(result => result.wrapperType === 'track' && result.kind === 'song' && result.previewUrl)
+    .map(result => ({
+      id: String(result.trackId),
+      genre: seed.genre,
+      subgenre: seed.subgenre,
+      style: seed.style,
+      artist: result.artistName,
+      title: result.trackName,
+      album: result.collectionName,
+      artworkUrl: result.artworkUrl100?.replace('100x100bb', '300x300bb') ?? result.artworkUrl100,
+      clipUrl: result.previewUrl,
+      trackViewUrl: result.trackViewUrl,
+      sourceGenre: result.primaryGenreName,
+      hint: buildHint(seed, result)
+    }));
+}
+
+function requestItunesJsonp(params, term) {
+  return new Promise((resolve, reject) => {
+    const callbackName = `musicguessrItunes${Date.now()}${Math.random().toString(36).slice(2)}`;
+    const script = document.createElement('script');
+    const timeout = window.setTimeout(() => {
+      cleanup();
+      reject(new Error(`iTunes request timed out for ${term}`));
+    }, 10000);
+
+    function cleanup() {
+      window.clearTimeout(timeout);
+      delete window[callbackName];
+      script.remove();
+    }
+
+    window[callbackName] = payload => {
+      cleanup();
+      resolve(payload);
+    };
+
+    params.set('callback', callbackName);
+    script.src = `${ITUNES_SEARCH_CONFIG.endpoint}?${params}`;
+    script.onerror = () => {
+      cleanup();
+      reject(new Error(`iTunes request failed for ${term}`));
+    };
+    document.head.append(script);
+  });
+}
+
+function buildHint(seed, result) {
+  const sourceGenre = result.primaryGenreName ? ` Apple classifies it as ${result.primaryGenreName}.` : '';
+  return `This preview was discovered from the ${seed.style} seed under ${seed.subgenre}.${sourceGenre}`;
+}
+
+function dedupeTracks(rows) {
+  const seen = new Set();
+  return rows.filter(track => {
+    const key = track.id || `${track.artist}-${track.title}`.toLowerCase();
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  }).sort((a, b) => a.genre.localeCompare(b.genre) || a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title));
 }
 
 function buildTree(rows, depth = 0, path = []) {
@@ -102,10 +242,10 @@ function buildTree(rows, depth = 0, path = []) {
 
 function describeNode(name, depth, group) {
   const trackCount = group.length;
-  const plural = trackCount === 1 ? 'track' : 'tracks';
+  const plural = trackCount === 1 ? 'preview' : 'previews';
 
   if (depth === LEVELS.length - 1) {
-    return group[0].hint;
+    return group[0].album ? `${group[0].artist} · ${group[0].album}` : group[0].hint;
   }
 
   const nextKey = LEVELS[depth + 1];
@@ -114,14 +254,12 @@ function describeNode(name, depth, group) {
 }
 
 function selectRandomClip() {
-  const playableTracks = tracks.filter(track => track.clipUrl);
-  const pool = playableTracks.length > 0 ? playableTracks : tracks;
-  const index = Math.floor(Math.random() * pool.length);
-  return pool[index];
+  const index = Math.floor(Math.random() * state.tracks.length);
+  return state.tracks[index];
 }
 
 function getCurrentOptions(path) {
-  let options = catalogTree;
+  let options = state.catalogTree;
   for (const name of path) {
     const node = options.find(option => option.name === name);
     options = node?.children ?? [];
@@ -129,13 +267,24 @@ function getCurrentOptions(path) {
   return options;
 }
 
+function setInteractiveState(isReady) {
+  elements.playClip.disabled = !isReady;
+  elements.newRound.disabled = !isReady;
+  elements.resetPath.disabled = !isReady;
+  elements.searchInput.disabled = !isReady;
+  elements.submitGuess.disabled = true;
+}
+
 function render() {
+  if (state.isLoading || !state.currentClip) {
+    return;
+  }
+
   elements.score.textContent = state.score;
   elements.round.textContent = state.round;
   elements.streak.textContent = state.streak;
-  elements.clipHint.textContent = state.currentClip.clipUrl
-    ? state.currentClip.hint
-    : 'No licensed clip URL is configured for this catalog row yet. Add a local /audio file or API preview URL to clipUrl.';
+  elements.clipTitle.textContent = 'Mystery iTunes preview';
+  elements.clipHint.textContent = state.currentClip.hint;
   elements.submitGuess.disabled = state.selectedPath.length === 0 || state.isGameOver;
   updateAudioPlayer();
   renderSelectedPath();
@@ -143,13 +292,19 @@ function render() {
 }
 
 function updateAudioPlayer() {
-  const hasClip = Boolean(state.currentClip.clipUrl);
-  elements.playClip.disabled = !hasClip || state.isGameOver;
-  elements.clipAudio.src = hasClip ? state.currentClip.clipUrl : '';
-  elements.clipAudio.hidden = !hasClip;
-  elements.audioSourceStatus.textContent = hasClip
-    ? 'Playing a configured song preview URL.'
-    : 'Add a licensed clipUrl in catalog.js to enable actual song playback.';
+  elements.playClip.disabled = state.isGameOver;
+  elements.clipAudio.src = state.currentClip.clipUrl;
+  elements.clipAudio.hidden = false;
+  elements.audioSourceStatus.innerHTML = '';
+
+  const attribution = document.createElement('span');
+  attribution.textContent = 'Preview provided courtesy of iTunes.';
+  const link = document.createElement('a');
+  link.href = state.currentClip.trackViewUrl;
+  link.target = '_blank';
+  link.rel = 'noreferrer';
+  link.textContent = 'Open song in iTunes';
+  elements.audioSourceStatus.append(attribution, ' ', link);
 }
 
 function renderSelectedPath() {
@@ -175,7 +330,7 @@ function renderOptions() {
     results.slice(0, SEARCH_RESULT_LIMIT).forEach(result => {
       elements.optionGrid.append(createOptionCard({
         name: result.title,
-        description: result.path.join(' › '),
+        description: `${result.artist} · ${result.path.join(' › ')}`,
         path: result.path,
         tracks: [result],
         children: []
@@ -185,7 +340,7 @@ function renderOptions() {
   }
 
   const options = state.currentOptions;
-  elements.catalogCount.textContent = `${options.length} option${options.length === 1 ? '' : 's'} at this level · ${tracks.length} songs in the catalog`;
+  elements.catalogCount.textContent = `${options.length} option${options.length === 1 ? '' : 's'} at this level · ${state.tracks.length} playable previews loaded`;
   options.forEach(option => elements.optionGrid.append(createOptionCard(option)));
 }
 
@@ -208,8 +363,8 @@ function createOptionCard(option) {
 }
 
 function searchCatalog(query) {
-  return tracks.filter(track => {
-    const haystack = LEVELS.map(level => track[level]).join(' ').toLowerCase();
+  return state.tracks.filter(track => {
+    const haystack = [...LEVELS.map(level => track[level]), track.album, track.sourceGenre].join(' ').toLowerCase();
     return haystack.includes(query);
   }).map(track => ({
     ...track,
@@ -235,11 +390,11 @@ function choosePath(path) {
 
 function resetPath() {
   state.selectedPath = [];
-  state.currentOptions = catalogTree;
+  state.currentOptions = state.catalogTree;
   state.searchQuery = '';
   elements.searchInput.value = '';
   elements.resultCard.className = 'result-card';
-  elements.resultMessage.textContent = 'Back at the top. Browse the main genres or search the expanded catalog.';
+  elements.resultMessage.textContent = 'Back at the top. Browse the main genres or search the iTunes-powered catalog.';
   render();
 }
 
@@ -281,16 +436,11 @@ function nextRound() {
   state.round += 1;
   state.currentClip = selectRandomClip();
   state.selectedPath = [];
-  state.currentOptions = catalogTree;
+  state.currentOptions = state.catalogTree;
   render();
 }
 
 function playClip() {
-  if (!state.currentClip.clipUrl) {
-    elements.resultMessage.textContent = 'This catalog row needs a licensed clipUrl before actual song audio can play.';
-    return;
-  }
-
   elements.clipAudio.currentTime = 0;
   elements.clipAudio.play();
   elements.waveform.classList.add('is-playing');
@@ -313,7 +463,7 @@ elements.newRound.addEventListener('click', () => {
     state.isGameOver = false;
     state.currentClip = selectRandomClip();
     state.selectedPath = [];
-    state.currentOptions = catalogTree;
+    state.currentOptions = state.catalogTree;
     elements.newRound.textContent = 'Skip round';
     elements.resultCard.className = 'result-card';
     elements.resultMessage.textContent = 'New game started. Listen closely and make your first pick.';
@@ -324,5 +474,4 @@ elements.newRound.addEventListener('click', () => {
   nextRound();
 });
 
-state.currentClip = selectRandomClip();
-render();
+loadCatalog();

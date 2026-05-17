@@ -17,7 +17,7 @@
           <div>
             <h1 id="app-title">MusicGuessr</h1>
             <p class="lede">
-              Listen to a real song clip, then zoom from a broad genre into subgenres,
+              Listen to an iTunes preview clip, then zoom from a broad genre into subgenres,
               styles, artists, and songs. Lock in early for safety or go deeper for more points.
             </p>
           </div>
@@ -54,7 +54,7 @@
             </button>
             <div>
               <audio id="clip-audio" controls preload="none"></audio>
-              <p id="audio-source-status" class="audio-source-status">Waiting for a licensed preview URL.</p>
+              <p id="audio-source-status" class="audio-source-status">Loading an iTunes song preview…</p>
             </div>
             <div class="waveform" aria-hidden="true">
               <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
@@ -106,7 +106,7 @@
       <section class="audio-options-card" aria-labelledby="audio-options-title">
         <div>
           <p class="section-kicker">Audio roadmap</p>
-          <h2 id="audio-options-title">Use real clips without hard-coding the game around one provider</h2>
+          <h2 id="audio-options-title">Automatically load artists, songs, and preview audio</h2>
         </div>
         <div id="audio-options" class="audio-options"></div>
       </section>

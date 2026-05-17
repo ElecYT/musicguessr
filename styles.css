@@ -185,6 +185,7 @@ audio {
 }
 
 .audio-source-status,
+.audio-source-status a,
 .catalog-count {
   margin: 0;
   color: var(--muted);
