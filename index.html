@@ -103,6 +103,48 @@
         </div>
       </section>
 
+      <section class="library-manager-card" aria-labelledby="library-manager-title">
+        <div class="library-manager-header">
+          <div>
+            <p class="section-kicker">Library manager</p>
+            <h2 id="library-manager-title">Add a subgenre and refresh the iTunes library</h2>
+            <p class="manager-copy">
+              Pick an existing genre or type a new one, then add the subgenre, style label,
+              and iTunes search terms. When running the dev server, this saves back to
+              <code>catalog.js</code>; on static hosting you can export the updated file.
+            </p>
+          </div>
+          <div class="manager-actions">
+            <button id="refresh-library" class="secondary-button" type="button">Refresh library</button>
+            <button id="export-catalog" class="ghost-button" type="button">Export catalog.js</button>
+          </div>
+        </div>
+
+        <form id="seed-form" class="seed-form">
+          <label>
+            <span>Genre</span>
+            <input id="seed-genre" name="genre" list="genre-options" placeholder="Electronic" required />
+            <datalist id="genre-options"></datalist>
+          </label>
+          <label>
+            <span>Subgenre</span>
+            <input id="seed-subgenre" name="subgenre" placeholder="Dubstep" required />
+          </label>
+          <label>
+            <span>Style label</span>
+            <input id="seed-style" name="style" placeholder="Bass Drop EDM" required />
+          </label>
+          <label class="terms-field">
+            <span>iTunes search terms</span>
+            <input id="seed-terms" name="terms" placeholder="dubstep, brostep, bass music" required />
+          </label>
+          <button class="primary-button" type="submit">Save subgenre & refresh</button>
+        </form>
+
+        <p id="seed-status" class="seed-status" aria-live="polite">Loading editable subgenres…</p>
+        <ul id="seed-list" class="seed-list"></ul>
+      </section>
+
       <section class="audio-options-card" aria-labelledby="audio-options-title">
         <div>
           <p class="section-kicker">Audio roadmap</p>

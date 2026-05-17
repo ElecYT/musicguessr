@@ -38,30 +38,184 @@ export const AUDIO_SOURCE_OPTIONS = [
 ];
 
 export const GENRE_SEEDS = [
-  { genre: 'Pop', subgenre: 'Synth Pop', style: 'Retro Synth Pop', terms: ['synth pop', 'retro pop', 'electropop'] },
-  { genre: 'Pop', subgenre: 'Dance Pop', style: 'Club Pop', terms: ['dance pop', 'club pop', 'pop dance'] },
-
-  { genre: 'Hip-Hop', subgenre: 'Boom Bap', style: 'East Coast Rap', terms: ['boom bap', 'east coast hip hop', 'classic hip hop'] },
-  { genre: 'Hip-Hop', subgenre: 'Trap', style: 'Modern Trap', terms: ['trap rap', 'atlanta trap', 'hip hop trap'] },
-
-  { genre: 'Rock', subgenre: 'Classic Rock', style: 'Arena Rock', terms: ['classic rock', 'arena rock', 'hard rock'] },
-  { genre: 'Rock', subgenre: 'Indie Rock', style: 'Garage Indie', terms: ['indie rock', 'garage rock revival', 'alternative rock'] },
-
-  { genre: 'Electronic', subgenre: 'House', style: 'Dancefloor House', terms: ['house music', 'french house', 'deep house'] },
-  { genre: 'Electronic', subgenre: 'Drum & Bass', style: 'Breakbeat Bass', terms: ['drum and bass', 'liquid drum and bass', 'jungle music'] },
-
-  { genre: 'R&B / Soul', subgenre: 'Neo Soul', style: 'Organic Soul', terms: ['neo soul', 'soul r&b', 'modern soul'] },
-  { genre: 'R&B / Soul', subgenre: 'Contemporary R&B', style: 'Alternative R&B', terms: ['contemporary r&b', 'alternative r&b', 'r&b pop'] },
-
-  { genre: 'Country / Folk', subgenre: 'Modern Country', style: 'Country Pop', terms: ['modern country', 'country pop', 'country radio'] },
-  { genre: 'Country / Folk', subgenre: 'Bluegrass', style: 'Acoustic Picking', terms: ['bluegrass', 'newgrass', 'banjo bluegrass'] },
-
-  { genre: 'Jazz', subgenre: 'Bebop', style: 'Fast Jazz Improvisation', terms: ['bebop jazz', 'charlie parker', 'dizzy gillespie'] },
-  { genre: 'Jazz', subgenre: 'Cool Jazz', style: 'Modal Cool', terms: ['cool jazz', 'modal jazz', 'west coast jazz'] },
-
-  { genre: 'Latin', subgenre: 'Reggaeton', style: 'Dembow Urbano', terms: ['reggaeton', 'latin trap', 'urbano latino'] },
-  { genre: 'Latin', subgenre: 'Salsa', style: 'Clave & Brass', terms: ['salsa music', 'classic salsa', 'latin salsa'] },
-
-  { genre: 'Classical / Score', subgenre: 'Baroque', style: 'Ornate Classical', terms: ['baroque classical', 'vivaldi bach', 'baroque concerto'] },
-  { genre: 'Classical / Score', subgenre: 'Film Score', style: 'Cinematic Score', terms: ['film score', 'movie soundtrack', 'cinematic orchestra'] }
+  {
+    "genre": "Classical / Score",
+    "subgenre": "Baroque",
+    "style": "Ornate Classical",
+    "terms": [
+      "baroque classical",
+      "vivaldi bach",
+      "baroque concerto"
+    ]
+  },
+  {
+    "genre": "Classical / Score",
+    "subgenre": "Film Score",
+    "style": "Cinematic Score",
+    "terms": [
+      "film score",
+      "movie soundtrack",
+      "cinematic orchestra"
+    ]
+  },
+  {
+    "genre": "Country / Folk",
+    "subgenre": "Bluegrass",
+    "style": "Acoustic Picking",
+    "terms": [
+      "bluegrass",
+      "newgrass",
+      "banjo bluegrass"
+    ]
+  },
+  {
+    "genre": "Country / Folk",
+    "subgenre": "Modern Country",
+    "style": "Country Pop",
+    "terms": [
+      "modern country",
+      "country pop",
+      "country radio"
+    ]
+  },
+  {
+    "genre": "Electronic",
+    "subgenre": "Drum & Bass",
+    "style": "Breakbeat Bass",
+    "terms": [
+      "drum and bass",
+      "liquid drum and bass",
+      "jungle music"
+    ]
+  },
+  {
+    "genre": "Electronic",
+    "subgenre": "House",
+    "style": "Dancefloor House",
+    "terms": [
+      "house music",
+      "french house",
+      "deep house"
+    ]
+  },
+  {
+    "genre": "Hip-Hop",
+    "subgenre": "Boom Bap",
+    "style": "East Coast Rap",
+    "terms": [
+      "boom bap",
+      "east coast hip hop",
+      "classic hip hop"
+    ]
+  },
+  {
+    "genre": "Hip-Hop",
+    "subgenre": "Trap",
+    "style": "Modern Trap",
+    "terms": [
+      "trap rap",
+      "atlanta trap",
+      "hip hop trap"
+    ]
+  },
+  {
+    "genre": "Jazz",
+    "subgenre": "Bebop",
+    "style": "Fast Jazz Improvisation",
+    "terms": [
+      "bebop jazz",
+      "charlie parker",
+      "dizzy gillespie"
+    ]
+  },
+  {
+    "genre": "Jazz",
+    "subgenre": "Cool Jazz",
+    "style": "Modal Cool",
+    "terms": [
+      "cool jazz",
+      "modal jazz",
+      "west coast jazz"
+    ]
+  },
+  {
+    "genre": "Latin",
+    "subgenre": "Reggaeton",
+    "style": "Dembow Urbano",
+    "terms": [
+      "reggaeton",
+      "latin trap",
+      "urbano latino"
+    ]
+  },
+  {
+    "genre": "Latin",
+    "subgenre": "Salsa",
+    "style": "Clave & Brass",
+    "terms": [
+      "salsa music",
+      "classic salsa",
+      "latin salsa"
+    ]
+  },
+  {
+    "genre": "Pop",
+    "subgenre": "Dance Pop",
+    "style": "Club Pop",
+    "terms": [
+      "dance pop",
+      "club pop",
+      "pop dance"
+    ]
+  },
+  {
+    "genre": "Pop",
+    "subgenre": "Synth Pop",
+    "style": "Retro Synth Pop",
+    "terms": [
+      "synth pop",
+      "retro pop",
+      "electropop"
+    ]
+  },
+  {
+    "genre": "R&B / Soul",
+    "subgenre": "Contemporary R&B",
+    "style": "Alternative R&B",
+    "terms": [
+      "contemporary r&b",
+      "alternative r&b",
+      "r&b pop"
+    ]
+  },
+  {
+    "genre": "R&B / Soul",
+    "subgenre": "Neo Soul",
+    "style": "Organic Soul",
+    "terms": [
+      "neo soul",
+      "soul r&b",
+      "modern soul"
+    ]
+  },
+  {
+    "genre": "Rock",
+    "subgenre": "Classic Rock",
+    "style": "Arena Rock",
+    "terms": [
+      "classic rock",
+      "arena rock",
+      "hard rock"
+    ]
+  },
+  {
+    "genre": "Rock",
+    "subgenre": "Indie Rock",
+    "style": "Garage Indie",
+    "terms": [
+      "indie rock",
+      "garage rock revival",
+      "alternative rock"
+    ]
+  }
 ];

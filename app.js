@@ -5,11 +5,14 @@ const LEVEL_LABELS = ['Genre', 'Subgenre', 'Style', 'Artist', 'Song'];
 const POINTS_BY_DEPTH = [100, 225, 400, 650, 900];
 const TOTAL_ROUNDS = 5;
 const SEARCH_RESULT_LIMIT = 18;
+const LOCAL_SEEDS_KEY = 'musicguessr-custom-genre-seeds-v1';
+const CATALOG_API_URL = '/api/seeds';
 
 const state = {
   score: 0,
   round: 1,
   streak: 0,
+  seeds: [],
   tracks: [],
   catalogTree: [],
   currentClip: null,
@@ -42,7 +45,17 @@ const elements = {
   resultCard: document.querySelector('.result-card'),
   resultMessage: document.querySelector('#result-message'),
   waveform: document.querySelector('.waveform'),
-  audioOptions: document.querySelector('#audio-options')
+  audioOptions: document.querySelector('#audio-options'),
+  seedForm: document.querySelector('#seed-form'),
+  genreInput: document.querySelector('#seed-genre'),
+  subgenreInput: document.querySelector('#seed-subgenre'),
+  styleInput: document.querySelector('#seed-style'),
+  termsInput: document.querySelector('#seed-terms'),
+  refreshLibrary: document.querySelector('#refresh-library'),
+  exportCatalog: document.querySelector('#export-catalog'),
+  seedStatus: document.querySelector('#seed-status'),
+  seedList: document.querySelector('#seed-list'),
+  genreOptions: document.querySelector('#genre-options')
 };
 
 elements.totalRounds.textContent = TOTAL_ROUNDS;
@@ -71,17 +84,65 @@ function renderAudioOptions() {
   });
 }
 
-async function loadCatalog() {
+async function initializeApp() {
+  state.seeds = await loadEditableSeeds();
+  renderSeedEditor();
+  await loadCatalog({ forceRefresh: false });
+}
+
+async function loadEditableSeeds() {
+  const localSeeds = readLocalSeeds();
+
+  try {
+    const response = await fetch(CATALOG_API_URL, { headers: { Accept: 'application/json' } });
+    if (response.ok) {
+      const payload = await response.json();
+      if (Array.isArray(payload.seeds) && payload.seeds.length > 0) {
+        localStorage.setItem(LOCAL_SEEDS_KEY, JSON.stringify(payload.seeds));
+        return payload.seeds;
+      }
+    }
+  } catch {
+    // Static hosting does not expose the optional save API; localStorage/export still work.
+  }
+
+  return localSeeds ?? structuredClone(GENRE_SEEDS);
+}
+
+function readLocalSeeds() {
+  const raw = localStorage.getItem(LOCAL_SEEDS_KEY);
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    const seeds = JSON.parse(raw);
+    return Array.isArray(seeds) && seeds.length > 0 ? seeds : null;
+  } catch {
+    localStorage.removeItem(LOCAL_SEEDS_KEY);
+    return null;
+  }
+}
+
+async function loadCatalog({ forceRefresh }) {
   state.isLoading = true;
+  setInteractiveState(false);
   elements.resultMessage.textContent = 'Loading artists, songs, artwork, and preview audio from the iTunes Search API…';
   elements.catalogCount.textContent = 'Fetching preview catalog…';
 
+  if (forceRefresh) {
+    localStorage.removeItem(ITUNES_SEARCH_CONFIG.cacheKey);
+  }
+
   try {
-    const cached = readCachedCatalog();
+    const cached = forceRefresh ? null : readCachedCatalog();
     state.tracks = cached ?? await fetchItunesCatalog();
     state.catalogTree = buildTree(state.tracks);
     state.currentOptions = state.catalogTree;
     state.currentClip = selectRandomClip();
+    state.selectedPath = [];
+    state.searchQuery = '';
+    elements.searchInput.value = '';
     state.isLoading = false;
     setInteractiveState(true);
     elements.resultCard.className = 'result-card correct';
@@ -104,9 +165,11 @@ function readCachedCatalog() {
 
   try {
     const cached = JSON.parse(raw);
+    const seedSignature = buildSeedSignature(state.seeds);
     const ageMs = Date.now() - cached.createdAt;
     const maxAgeMs = ITUNES_SEARCH_CONFIG.cacheHours * 60 * 60 * 1000;
-    return ageMs < maxAgeMs && cached.tracks?.length ? cached.tracks : null;
+    const isFresh = ageMs < maxAgeMs && cached.seedSignature === seedSignature;
+    return isFresh && cached.tracks?.length ? cached.tracks : null;
   } catch {
     localStorage.removeItem(ITUNES_SEARCH_CONFIG.cacheKey);
     return null;
@@ -114,7 +177,7 @@ function readCachedCatalog() {
 }
 
 async function fetchItunesCatalog() {
-  const requests = GENRE_SEEDS.map(seed => fetchSeed(seed, seed.terms[0]));
+  const requests = state.seeds.map(seed => fetchSeed(seed, seed.terms[0]));
   const settled = await Promise.allSettled(requests);
   const tracks = settled
     .filter(result => result.status === 'fulfilled')
@@ -127,6 +190,7 @@ async function fetchItunesCatalog() {
 
   localStorage.setItem(ITUNES_SEARCH_CONFIG.cacheKey, JSON.stringify({
     createdAt: Date.now(),
+    seedSignature: buildSeedSignature(state.seeds),
     tracks: uniqueTracks
   }));
 
@@ -273,6 +337,7 @@ function setInteractiveState(isReady) {
   elements.resetPath.disabled = !isReady;
   elements.searchInput.disabled = !isReady;
   elements.submitGuess.disabled = true;
+  elements.refreshLibrary.disabled = state.seeds.length === 0;
 }
 
 function render() {
@@ -446,11 +511,126 @@ function playClip() {
   elements.waveform.classList.add('is-playing');
 }
 
+function renderSeedEditor() {
+  const genres = [...new Set(state.seeds.map(seed => seed.genre))].sort();
+  elements.genreOptions.innerHTML = '';
+  genres.forEach(genre => {
+    const option = document.createElement('option');
+    option.value = genre;
+    elements.genreOptions.append(option);
+  });
+
+  elements.seedList.innerHTML = '';
+  state.seeds.forEach(seed => {
+    const item = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = `${seed.genre} › ${seed.subgenre}`;
+    const details = document.createElement('span');
+    details.textContent = `${seed.style} · ${seed.terms.join(', ')}`;
+    item.append(title, details);
+    elements.seedList.append(item);
+  });
+
+  elements.seedStatus.textContent = `${state.seeds.length} seed${state.seeds.length === 1 ? '' : 's'} ready. Run the dev server to save directly to catalog.js; otherwise export the updated file.`;
+}
+
+async function saveSeed(event) {
+  event.preventDefault();
+  const seed = buildSeedFromForm();
+  if (!seed) {
+    elements.seedStatus.textContent = 'Please fill in a genre, subgenre, style, and at least one search term.';
+    return;
+  }
+
+  const nextSeeds = upsertSeed(state.seeds, seed);
+  elements.seedStatus.textContent = 'Saving subgenre and refreshing the iTunes preview library…';
+
+  try {
+    const response = await fetch(CATALOG_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ seeds: nextSeeds })
+    });
+
+    if (!response.ok) {
+      throw new Error('Save API unavailable');
+    }
+
+    const payload = await response.json();
+    state.seeds = payload.seeds;
+    localStorage.setItem(LOCAL_SEEDS_KEY, JSON.stringify(state.seeds));
+    elements.seedStatus.textContent = 'Saved to catalog.js. Refreshing library…';
+  } catch {
+    state.seeds = nextSeeds;
+    localStorage.setItem(LOCAL_SEEDS_KEY, JSON.stringify(state.seeds));
+    elements.seedStatus.textContent = 'Saved in this browser. Use “Export catalog.js” or run node server.mjs to write the file directly.';
+  }
+
+  elements.seedForm.reset();
+  renderSeedEditor();
+  await loadCatalog({ forceRefresh: true });
+}
+
+function buildSeedFromForm() {
+  const genre = elements.genreInput.value.trim();
+  const subgenre = elements.subgenreInput.value.trim();
+  const style = elements.styleInput.value.trim();
+  const terms = elements.termsInput.value
+    .split(',')
+    .map(term => term.trim())
+    .filter(Boolean);
+
+  if (!genre || !subgenre || !style || terms.length === 0) {
+    return null;
+  }
+
+  return { genre, subgenre, style, terms };
+}
+
+function upsertSeed(seeds, seed) {
+  const existingIndex = seeds.findIndex(item => item.genre === seed.genre && item.subgenre === seed.subgenre && item.style === seed.style);
+  if (existingIndex === -1) {
+    return [...seeds, seed].sort(sortSeeds);
+  }
+
+  const nextSeeds = [...seeds];
+  nextSeeds[existingIndex] = seed;
+  return nextSeeds.sort(sortSeeds);
+}
+
+function sortSeeds(a, b) {
+  return a.genre.localeCompare(b.genre) || a.subgenre.localeCompare(b.subgenre) || a.style.localeCompare(b.style);
+}
+
+function buildSeedSignature(seeds) {
+  return JSON.stringify(seeds.map(seed => ({
+    genre: seed.genre,
+    subgenre: seed.subgenre,
+    style: seed.style,
+    terms: seed.terms
+  })));
+}
+
+function exportCatalogFile() {
+  const file = `export const ITUNES_SEARCH_CONFIG = ${JSON.stringify(ITUNES_SEARCH_CONFIG, null, 2)};\n\nexport const AUDIO_SOURCE_OPTIONS = ${JSON.stringify(AUDIO_SOURCE_OPTIONS, null, 2)};\n\nexport const GENRE_SEEDS = ${JSON.stringify(state.seeds, null, 2)};\n`;
+  const blob = new Blob([file], { type: 'text/javascript' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'catalog.js';
+  link.click();
+  URL.revokeObjectURL(url);
+  elements.seedStatus.textContent = 'Downloaded catalog.js. Replace the repo file with it if you are not using the dev server.';
+}
+
 elements.playClip.addEventListener('click', playClip);
 elements.clipAudio.addEventListener('ended', () => elements.waveform.classList.remove('is-playing'));
 elements.clipAudio.addEventListener('pause', () => elements.waveform.classList.remove('is-playing'));
 elements.submitGuess.addEventListener('click', submitGuess);
 elements.resetPath.addEventListener('click', resetPath);
+elements.seedForm.addEventListener('submit', saveSeed);
+elements.refreshLibrary.addEventListener('click', () => loadCatalog({ forceRefresh: true }));
+elements.exportCatalog.addEventListener('click', exportCatalogFile);
 elements.searchInput.addEventListener('input', event => {
   state.searchQuery = event.target.value;
   renderOptions();
@@ -474,4 +654,4 @@ elements.newRound.addEventListener('click', () => {
   nextRound();
 });
 
-loadCatalog();
+initializeApp();
