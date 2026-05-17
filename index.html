@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MusicGuessr</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero-card" aria-labelledby="app-title">
+        <div class="eyebrow">Music trivia · geoguessr style</div>
+        <div class="hero-grid">
+          <div>
+            <h1 id="app-title">MusicGuessr</h1>
+            <p class="lede">
+              Listen to a short generated clip, then zoom from a broad genre into subgenres,
+              artists, and songs. Lock in early for safety or go deeper for more points.
+            </p>
+          </div>
+          <div class="scoreboard" aria-label="Game score">
+            <div>
+              <span class="score-label">Score</span>
+              <strong id="score">0</strong>
+            </div>
+            <div>
+              <span class="score-label">Round</span>
+              <strong><span id="round">1</span>/<span id="total-rounds">5</span></strong>
+            </div>
+            <div>
+              <span class="score-label">Streak</span>
+              <strong id="streak">0</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="game-layout">
+        <article class="clip-card">
+          <div class="clip-header">
+            <div>
+              <p class="section-kicker">Now playing</p>
+              <h2 id="clip-title">Mystery clip</h2>
+            </div>
+            <button id="new-round" class="ghost-button" type="button">Skip round</button>
+          </div>
+
+          <div class="player-panel">
+            <button id="play-clip" class="play-button" type="button" aria-label="Play the music clip">
+              <span aria-hidden="true">▶</span>
+            </button>
+            <div class="waveform" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+
+          <div class="hint-box">
+            <span>Clip hint</span>
+            <p id="clip-hint">Press play to hear the groove, texture, and tempo.</p>
+          </div>
+
+          <div class="selection-summary">
+            <p class="section-kicker">Your path</p>
+            <ol id="selected-path" aria-live="polite"></ol>
+          </div>
+
+          <div class="actions">
+            <button id="submit-guess" class="primary-button" type="button" disabled>Lock guess</button>
+            <button id="reset-path" class="secondary-button" type="button">Back to genres</button>
+          </div>
+        </article>
+
+        <article class="tree-card" aria-labelledby="tree-title">
+          <div class="tree-header">
+            <div>
+              <p class="section-kicker">Guess map</p>
+              <h2 id="tree-title">Pick the most specific answer you dare</h2>
+            </div>
+            <div id="depth-points" class="depth-points">Genre · 100 pts</div>
+          </div>
+          <div id="breadcrumb" class="breadcrumb" aria-label="Current guess level">All music</div>
+          <div id="option-grid" class="option-grid"></div>
+        </article>
+      </section>
+
+      <section class="result-card" aria-live="polite" aria-atomic="true">
+        <div id="result-message">
+          Choose any genre to begin drilling down. A correct broad guess scores points;
+          correct artist and song calls score the most.
+        </div>
+      </section>
+    </main>
+
+    <script src="app.js" type="module"></script>
+  </body>
+</html>
